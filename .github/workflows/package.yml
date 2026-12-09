@@ -1,0 +1,68 @@
+name: Package addon
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [ci/package-addon]
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check Lua 5.1 syntax
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          git ls-files -z '*.lua' | xargs -0 -r -n 1 luac5.1 -p
+      - name: Validate release tag
+        if: github.ref_type == 'tag' && github.event_name == 'push'
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.[0-9]+)?)?$ ]]; then
+            echo "Expected a version tag such as v1.0.0 or v1.0.0-beta.1."
+            exit 1
+          fi
+      - name: Build LocalizedGatheringDB install ZIP
+        run: python3 .github/scripts/package-addon.py
+      - name: Verify install ZIP
+        run: python3 .github/scripts/check-package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: install-zip
+          path: .release/*.zip
+          include-hidden-files: true
+          if-no-files-found: error
+
+  github-release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: install-zip
+          path: package
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" package/*.zip
+          else
+            flags=()
+            [[ "$GITHUB_REF_NAME" != *-* ]] || flags+=(--prerelease)
+            gh release create "$GITHUB_REF_NAME" package/*.zip --verify-tag --generate-notes "${flags[@]}"
+          fi
