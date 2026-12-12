@@ -42,7 +42,7 @@ jobs:
             check_args+=(--version "$version")
           fi
           python3 .github/scripts/package-addon.py LocalizedGatheringDB "${build_args[@]}"
-          python3 .github/scripts/check-package.py "${check_args[@]}"
+          python3 .github/scripts/check-package.py --manifest .github/package-inventory.json --source "LocalizedGatheringDB" "${check_args[@]}"
           python3 .github/scripts/check-promotion.py LocalizedGatheringDB
       - uses: actions/upload-artifact@v4
         with:
