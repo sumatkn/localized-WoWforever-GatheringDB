@@ -27,14 +27,23 @@ jobs:
         if: github.ref_type == 'tag' && github.event_name == 'push'
         shell: bash
         run: |
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.[0-9]+)?)?$ ]]; then
-            echo "Expected a version tag such as v1.0.0 or v1.0.0-beta.1."
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]]; then
+            echo "Expected a version tag such as v1.0.0 or v1.0.0-rc.1."
             exit 1
           fi
-      - name: Build LocalizedGatheringDB install ZIP
-        run: python3 .github/scripts/package-addon.py
-      - name: Verify install ZIP
-        run: python3 .github/scripts/check-package.py
+      - name: Build and verify LocalizedGatheringDB ZIP
+        shell: bash
+        run: |
+          build_args=()
+          check_args=(--addon LocalizedGatheringDB)
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            build_args+=(--version "$version")
+            check_args+=(--version "$version")
+          fi
+          python3 .github/scripts/package-addon.py LocalizedGatheringDB "${build_args[@]}"
+          python3 .github/scripts/check-package.py "${check_args[@]}"
+          python3 .github/scripts/check-promotion.py LocalizedGatheringDB
       - uses: actions/upload-artifact@v4
         with:
           name: install-zip
