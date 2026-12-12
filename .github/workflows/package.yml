@@ -1,0 +1,73 @@
+name: Package addon
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [ci/package-addon]
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check Lua 5.1 syntax
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          git ls-files -z '*.lua' | xargs -0 -r -n 1 luac5.1 -p
+      - name: Validate release tag
+        if: github.ref_type == 'tag' && github.event_name == 'push'
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]]; then
+            echo "Expected a version tag such as v1.0.0 or v1.0.0-rc.1."
+            exit 1
+          fi
+      - name: Build and verify LocalizedGatheringDB ZIP
+        shell: bash
+        run: |
+          build_args=()
+          check_args=(--addon LocalizedGatheringDB)
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            build_args+=(--version "$version")
+            check_args+=(--version "$version")
+          fi
+          python3 .github/scripts/package-addon.py LocalizedGatheringDB "${build_args[@]}"
+          python3 .github/scripts/check-package.py --manifest .github/package-inventory.json --source "LocalizedGatheringDB" "${check_args[@]}"
+          python3 .github/scripts/check-promotion.py LocalizedGatheringDB
+      - uses: actions/upload-artifact@v4
+        with:
+          name: install-zip
+          path: .release/*.zip
+          include-hidden-files: true
+          if-no-files-found: error
+
+  github-release:
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: install-zip
+          path: package
+      - name: Publish and verify release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/publish-release.py package
