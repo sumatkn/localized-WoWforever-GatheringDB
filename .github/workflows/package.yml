@@ -1,0 +1,32 @@
+name: Package addon
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check Lua 5.1 syntax
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          git ls-files -z '*.lua' | xargs -0 -r -n 1 luac5.1 -p
+      - name: Build and verify LocalizedGatheringDB ZIP
+        shell: bash
+        run: |
+          python3 .github/scripts/package-addon.py LocalizedGatheringDB
+          python3 .github/scripts/check-package.py --addon LocalizedGatheringDB --manifest .github/package-inventory.json --source LocalizedGatheringDB
+      - uses: actions/upload-artifact@v4
+        with:
+          name: install-zip
+          path: .release/*.zip
+          include-hidden-files: true
+          if-no-files-found: error
