@@ -19,6 +19,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y lua5.1
           git ls-files -z '*.lua' | xargs -0 -r -n 1 luac5.1 -p
+      - name: Test tooltip GUID handling
+        run: lua5.1 tests/tooltip_guid.lua
       - name: Build and verify LocalizedGatheringDB ZIP
         shell: bash
         run: |

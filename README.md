@@ -119,6 +119,8 @@ To install the standalone addon, download the repository ZIP from GitHub and cop
 
 ### In-game tooltips
 
+See the [restricted GUID fix and verification notes](docs/tooltip-guid.md) for the Lua 5.1 regression test and the limits of the in-game observation.
+
 Install the `LocalizedGatheringDB` folder from this repository into the WoW: Forever `Interface/AddOns` folder. It works alongside Glimpse and NetherUI; no other addon is required for the core functionality. It renders:
 
 - On beasts: **Skinning yields**, sourced from the local database.

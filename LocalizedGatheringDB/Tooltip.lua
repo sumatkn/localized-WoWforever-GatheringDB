@@ -19,7 +19,7 @@ local function itemID(link)
     return tonumber(link:match("item:(%d+)"))
 end
 local function npcID(guid)
-    if type(guid) ~= "string" then return nil end
+    if (issecretvalue and issecretvalue(guid)) or type(guid) ~= "string" then return nil end
     return tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)"))
         or tonumber(guid:match("^Vehicle%-%d+%-%d+%-%d+%-%d+%-(%d+)"))
 end
