@@ -1,8 +1,8 @@
 # localized-WoWforever-GatheringDB
 
-A proposed lightweight, localized/offline gathering database for **World of Warcraft: Forever**, beginning with skinning data (leather, hides, scales), intended for use by addons or Glimpse-compatible imports.
+An offline skinning database and tooltip addon for **World of Warcraft: Forever**. Glimpse is optional.
 
-**Status (2026-11-15):** ForeverDB API access approved and first live sync **successful**. The repository now contains **717 creature records and 37 material IDs across 46 zones**. The generated data is available as [normalized JSON](generated/skinning.json) and [offline WoW Lua](LocalizedGatheringDB/Data.lua). In-game behavior is not yet independently verified.
+**Current addon (0.1.0)** — The bundled [offline Lua data](LocalizedGatheringDB/Data.lua) comes from the [normalized dataset](generated/skinning.json). The maintainer tested the addon in game. See the [restricted GUID retest](docs/tooltip-guid.md) for the combined test and its limits. Live Glimpse imports remain unverified.
 
 ## Database architecture (planned v0.2)
 
@@ -23,10 +23,10 @@ Do not treat that address as live until GitHub Pages reports a successful deploy
 - **Creature → materials:** possible skinning yields, including leather, hides, scales, creature level, and required Skinning skill.
 - **Material → creatures:** reverse lookup showing what levels of beasts produce a material, along with zones and any creature-specific exceptions.
 - **Forever-first provenance:** distinguish observations from WoW: Forever from Classic-derived fallback data.
-- **Local distribution:** generate a compact offline dataset; initially investigate Glimpse-compatible imports and/or a standalone tooltip addon.
+- **Local distribution:** use the standalone tooltips without an API key. The optional Glimpse adapter requires measured counts.
 - **Future coverage:** potentially expand to mining, herbalism, and fishing without adding unnecessary UI.
 
-No game client or in-game addon will make live requests to ForeverDB. A private, maintainer-run build process will fetch approved data, transform it and bundle it with releases, subject to ForeverDB's terms.
+The addon reads bundled data offline. Only the separate refresh process contacts ForeverDB, subject to the provider's terms.
 
 ## Required ForeverDB attribution
 
@@ -77,7 +77,7 @@ Run this only in a trusted environment after your key has been approved. Future 
 
 ## Project status and contact
 
-The first API-backed skinning dataset is now available. The in-game tooltip addon and optional Glimpse bridge are provided as experimental integrations; in-game compatibility still needs testing. Track work or contact the maintainer through [GitHub Issues](https://github.com/sumatkn/localized-WoWforever-GatheringDB/issues).
+The current dataset supports creature and material lookups. It has no measured observations eligible for import. The proposed v0.2 architecture remains future work. [Report issues](https://github.com/sumatkn/localized-WoWforever-GatheringDB/issues).
 
 This is an independent community project and is not affiliated with Blizzard Entertainment or ForeverDB.net.
 
@@ -103,9 +103,9 @@ Remove-Item Env:FOREVERDB_API_KEY
 
 The first command prints only **field names** to confirm the current API structure. The second fetches all identified skinning zones and will **refuse to overwrite data if it cannot recognize records**. This matters because ForeverDB documents what its endpoints return conceptually but does not publish a complete JSON response schema in the developer guide.
 
-Alternatively, set a private GitHub Actions repository secret called `FOREVERDB_API_KEY` under **Settings → Secrets and variables → Actions**. Then open **Actions → Refresh ForeverDB skinning data → Run workflow**. The workflow runs tests, fetches records using the secret, and commits **normalized data only** if valid. It is manual rather than scheduled to avoid unwanted API use.
+Alternatively, set a private GitHub Actions repository secret called `FOREVERDB_API_KEY` under **Settings → Secrets and variables → Actions**. Then open **Actions → Refresh ForeverDB skinning data → Run workflow**. The workflow runs tests, fetches records using the secret, and commits **normalized data only** if valid. The [refresh workflow](.github/workflows/sync.yml) also runs when a push to main changes the sync script or that workflow. There is no scheduled refresh.
 
-The personal-use API key is used only in a private build-time HTTP request, never in the public GitHub Pages site or the client addon. Data is refreshed manually and bundled offline.
+The addon and public site never need the API key. Pull request checks use local fixtures and committed data.
 
 ### Latest generated data
 
@@ -115,13 +115,13 @@ The personal-use API key is used only in a private build-time HTTP request, neve
 
 The API presently supplies possible skinning materials, creature levels, skill requirements and zones. Its `gives` entries supply item IDs and names; these are not measured drop counts. The native tooltip addon uses these relationships, while Glimpse's drop-probability importer deliberately declines to invent counts. The live import has **not** been verified in the game client.
 
-To install the standalone addon, download the repository ZIP from GitHub and copy **only the `LocalizedGatheringDB` directory** (containing the `.toc` and Lua files) into your WoW: Forever `Interface/AddOns` directory, then restart the game. Run `/lgdb stats` to confirm the current record counts.
+For development builds, download the `install-zip` artifact from a successful [package run](https://github.com/sumatkn/localized-WoWforever-GatheringDB/actions/workflows/package.yml). Open the artifact and extract the inner install ZIP into `Interface/AddOns`. The TOC belongs directly inside `LocalizedGatheringDB/`. Restart the game and run `/lgdb stats`.
 
 ### In-game tooltips
 
 See the [restricted GUID fix and verification notes](docs/tooltip-guid.md) for the Lua 5.1 regression test and the limits of the in-game observation.
 
-Install the `LocalizedGatheringDB` folder from this repository into the WoW: Forever `Interface/AddOns` folder. It works alongside Glimpse and NetherUI; no other addon is required for the core functionality. It renders:
+For a source installation, copy only the [addon directory](LocalizedGatheringDB) into the Forever client's `Interface/AddOns` folder. The standalone tooltips provide the following features.
 
 - On beasts: **Skinning yields**, sourced from the local database.
 - On leather, hide, and scales: **creature names, levels, and zones** as a reverse lookup.
@@ -145,3 +145,16 @@ Glimpse records creature level names in its own SavedVariables and does not expo
 - The source provider's game-build information is included when available.
 
 Run the converter's offline tests with `python -m unittest discover -s tests -v`. The test fixture contains **fictional example NPC IDs**, not verified gameplay data, and is never included in the released database.
+
+## Development checks
+
+Run from the repository root with Python 3, Lua 5.1 and Luacheck.
+
+```sh
+python3 -m unittest discover -s tests -v
+luacheck LocalizedGatheringDB tests
+lua5.1 tests/tooltip_guid.lua
+lua5.1 tests/glimpse_import.lua
+```
+
+The [adapter test](tests/glimpse_import.lua) uses a fake Glimpse database and synthetic records. It checks rejection of unmeasured or inconsistent data and the payload sent for valid observations. It cannot establish live import compatibility. The package workflow runs these checks before verifying the four-file install ZIP.

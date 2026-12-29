@@ -1,6 +1,6 @@
 -- Lua 5.1 simulation. Load the shipped module and use its registered unit callback.
 local frame, callbacks = {}, {}
-function frame:RegisterEvent(event) assert(event == "PLAYER_LOGIN") end
+function frame.RegisterEvent(_, event) assert(event == "PLAYER_LOGIN") end
 function frame:SetScript(key, fn) self[key] = fn end
 
 local creature = "Creature-0-1-2-3-41-00000001"
@@ -40,7 +40,7 @@ local count = 0
 local function check(label, guid, lookups, expected)
     units = lookups
     local tip = {lines = {}, shown = false}
-    function tip:GetUnit() return "Test", "target" end
+    function tip.GetUnit(_) return "Test", "target" end
     function tip:AddLine(text) table.insert(self.lines, text) end
     function tip:Show() self.shown = true end
     unit(tip, {guid = guid})
